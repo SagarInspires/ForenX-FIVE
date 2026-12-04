@@ -317,3 +317,87 @@ fieldset:disabled { opacity: .6; }
   .top { flex-wrap: wrap; }
   .canvas-scroll { height: clamp(235px, 50vh, 450px); }
 }
+
+/* Keep workspace scrolling inside its panes. The Cases directory remains a normal page. */
+body:has(#workspace:not([hidden])) { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+body:has(#workspace:not([hidden])) > .top { flex: none; min-height: 58px; padding-block: 8px; }
+.workspace {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: 8px 12px;
+  padding-bottom: 10px;
+}
+.workspace-heading { padding-top: 6px; display: flex; align-items: baseline; gap: 8px 14px; flex-wrap: wrap; }
+.workspace-heading h2 { font-size: clamp(16px, 2vw, 21px); }
+.workspace-heading p { margin: 0; }
+.tool-tabs { flex-wrap: wrap; padding: 0 2px; }
+.tool-tabs button { padding: 6px 8px; }
+.pane-tabs, .compact-tool-picker { display: none; }
+.workspace .source-panel { overflow: auto; min-height: 0; }
+.workspace .history { max-height: none; }
+.workspace .center, .workspace .inspector { min-height: 0; }
+.workspace .inspector { display: flex; flex-direction: column; padding-bottom: 0; }
+.workspace .inspector .panel-heading { flex: none; margin-bottom: 0; }
+.inspector fieldset { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.settings-body { flex: 1; min-height: 0; overflow: auto; padding: 10px 4px; scrollbar-gutter: stable; }
+.settings-actions { flex: none; border-top: 1px solid var(--line); padding: 8px 4px; background: var(--panel); }
+.settings-actions .editor-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+.settings-actions .primary { flex: 1 1 100%; }
+.settings-actions .full { margin: 0; }
+.tool-parameters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; }
+.tool-parameters label { min-width: 0; }
+.tool-parameters input, .tool-parameters select { padding-inline: 5px; }
+.tool-parameters label:has(select) { grid-column: 1 / -1; }
+.preset-panel { margin-top: 8px; }
+.preset-panel summary { cursor: pointer; }
+.preset-panel > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px; }
+.preset-panel select { grid-column: 1 / -1; }
+.viewer-title, .viewer-toolbar, .status { flex: none; }
+.viewer-toolbar { max-height: 26dvh; overflow: auto; }
+.empty, .workspace .views { flex: 1; min-height: 0; }
+.workspace .views { grid-template-rows: minmax(0, 1fr); }
+.workspace .view { min-height: 0; }
+.workspace .caption { flex: none; }
+.workspace .canvas-scroll { flex: 1; height: auto; min-height: 0; }
+.workspace .view video { min-height: 0; }
+.workspace .record { flex: none; max-height: 38%; overflow: auto; overflow-wrap: anywhere; }
+@media (max-width: 1000px) {
+  .workspace { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); }
+  #toolTabs { display: none; }
+  .pane-tabs {
+    display: flex;
+    grid-area: 2 / 1;
+    gap: 6px;
+    padding-bottom: 5px;
+    border-bottom: 1px solid var(--line);
+  }
+  .pane-tabs button { flex: 1; }
+  .workspace .center, .workspace .source-panel, .workspace .inspector { grid-area: 3 / 1; }
+  .workspace:not([data-pane="viewer"]) .center,
+  .workspace:not([data-pane="evidence"]) .source-panel,
+  .workspace:not([data-pane="tools"]) .inspector { display: none; }
+  .compact-tool-picker { display: block; flex: none; }
+  .settings-body { scrollbar-gutter: auto; }
+  .settings-actions .primary { flex-basis: auto; }
+}
+@media (max-width: 620px) {
+  .workspace { padding-inline: 7px; gap: 6px; }
+  body:has(#workspace:not([hidden])) > .top { gap: 6px; padding: 7px 8px; }
+  body:has(#workspace:not([hidden])) .brand { gap: 6px; }
+  body:has(#workspace:not([hidden])) .brand p { display: none; }
+  body:has(#workspace:not([hidden])) .brand h1 { font-size: 1.12rem; }
+  body:has(#workspace:not([hidden])) .mark { width: 33px; height: 33px; }
+  body:has(#workspace:not([hidden])) .mark::after { inset: 13px; }
+  .header-actions { gap: 5px; }
+  .header-actions a, .header-actions .import { font-size: .76rem; padding-inline: 6px; }
+  .viewer-title { padding: 6px 8px; }
+  .viewer-toolbar { padding: 5px 6px; }
+}
+@media (max-height: 580px) and (orientation: landscape) {
+  .workspace-heading p, body:has(#workspace:not([hidden])) .brand p { display: none; }
+  .workspace-heading { padding-top: 2px; }
+  .viewer-title, .viewer-toolbar, .status { padding-block: 4px; }
+}

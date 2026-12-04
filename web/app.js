@@ -165,6 +165,7 @@ async function openCase(id, versionId) {
     panelButtons.get(panel).hidden = current.media !== "video";
     if (current.media !== "video" && activePanel === panel) showPanel(panelButtons.keys().next().value);
   }
+  refreshToolPicker();
   $("videoMeta").textContent = (frames || "Unknown") + " frames · " + (fps ? fps.toFixed(2) + " fps" : "unknown rate");
   if (changed) {
     $("frameIndices").value = "0";
@@ -756,10 +757,29 @@ function buildToolPanels() {
     panelButtons.set(panel, button);
     $("toolTabs").append(button);
   }
+  refreshToolPicker();
+}
+
+function refreshToolPicker() {
+  const picker = $("toolPicker");
+  picker.replaceChildren(...[...panelButtons].filter(([, button]) => !button.hidden)
+    .map(([panel, button]) => new Option(button.textContent, panel.id)));
+  if (activePanel) picker.value = activePanel.id;
+}
+
+function setWorkspacePane(name) {
+  $("workspace").dataset.pane = name;
+  for (const button of $("paneTabs").querySelectorAll("button")) {
+    button.setAttribute("aria-pressed", String(button.dataset.pane === name));
+  }
+  if (name === "viewer") requestAnimationFrame(() => { fit(); draw(); });
 }
 
 function showPanel(panel) {
   activePanel = panel;
+  $("toolPicker").value = panel.id;
+  $("settingsBody").scrollTop = 0;
+  $("settingsActions").hidden = !panel.querySelector(".tool-buttons");
   $("inspectorCategory").textContent = panelButtons.get(panel)?.textContent || "";
   for (const [item, button] of panelButtons) {
     item.hidden = item !== panel;
@@ -783,6 +803,7 @@ function selectTool(kind) {
 function renderParams() {
   const name = operation;
   const container = element("div");
+  container.className = "tool-parameters";
   if (!config.tools[name]) return;
   const note = element("p", tips[name] || config.tools[name][0]);
   note.className = "muted";
@@ -807,7 +828,7 @@ function renderParams() {
   presetSelect.setAttribute("aria-label", "Saved presets");
   const presets = JSON.parse(localStorage.getItem("forenx-presets-" + name) || "{}");
   function listPresets() {
-    presetSelect.replaceChildren(new Option("Load preset?", ""),
+    presetSelect.replaceChildren(new Option("Load preset", ""),
       ...Object.keys(presets).map(key => new Option(key, key)));
   }
   listPresets();
@@ -830,8 +851,14 @@ function renderParams() {
     presetSelect.value = key;
     status("Preset saved.");
   });
-  actions.append(reset, presetName, save, presetSelect);
-  toolEditor.replaceChildren(note, container, actions);
+  actions.append(reset);
+  const presetPanel = element("details");
+  presetPanel.className = "preset-panel";
+  const presetFields = element("div");
+  presetFields.append(presetName, save, presetSelect);
+  presetPanel.append(element("summary", "Presets"), presetFields);
+  toolEditor.replaceChildren(note, container, presetPanel);
+  $("settingsActions").replaceChildren(actions);
   for (const [key, [value, min, max, step]] of Object.entries(config.tools[name][1])) {
     const label = element("label", paramsLabels[key] || key[0].toUpperCase() + key.slice(1));
     const input = Object.assign(element("input"), {type: "number", id: "param-" + key, value, min, max, step: "any", required: true});
@@ -946,6 +973,7 @@ function operate(tool, params = {}, preview = false) {
       image.className = "operation-preview";
       $("record").hidden = false;
       $("record").replaceChildren(element("h2", "Preview"), image);
+      setWorkspacePane("viewer");
     } else {
       const version = await request(caseURL() + "/operations", payload);
       await openCase(current.id, version.id);
@@ -958,6 +986,7 @@ function operate(tool, params = {}, preview = false) {
         draw();
       }
       if (version.has_image && viewMode === "before") setView("after");
+      setWorkspacePane("viewer");
     }
   });
 }
@@ -983,6 +1012,10 @@ $("cases").addEventListener("change", () => {
   if (id) execute("Loading evidence…", () => openCase(id));
   else $("cases").value = current?.id || "";
 });
+$("toolPicker").addEventListener("change", event => panelButtons.get($(event.target.value))?.click());
+for (const tab of $("paneTabs").querySelectorAll("button")) {
+  tab.addEventListener("click", () => setWorkspacePane(tab.dataset.pane));
+}
 $("analyze").addEventListener("click", () => operate("analysis"));
 $("playbackToggle").addEventListener("click", () => {
   const show = $("videoViews").hidden;
@@ -1086,7 +1119,7 @@ $("original").addEventListener("click", () => setView("before"));
 $("single").addEventListener("click", () => setView("after"));
 $("compare").addEventListener("click", () => setView("compare"));
 $("roiMode").addEventListener("click", () => setMode("roi"));
-$("pointMode").addEventListener("click", () => { setMode("points"); showPanel($("pointFields").closest("details")); });
+$("pointMode").addEventListener("click", () => { setMode("points"); showPanel($("pointFields").closest("details")); setWorkspacePane("tools"); });
 $("undoPoint").addEventListener("click", () => { points.pop(); syncFields(); draw(); });
 $("clearSelection").addEventListener("click", () => {
   roi = null; points = []; polygons = []; draft = []; $("invertROI").checked = false; syncFields(); draw();

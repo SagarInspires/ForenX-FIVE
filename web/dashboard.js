@@ -1,4 +1,4 @@
-﻿let investigations = [];
+let investigations = [];
 let unassignedCount = 0;
 let openedCase = null;
 let routeQueue = Promise.resolve();
@@ -94,6 +94,8 @@ async function loadInvestigation(id) {
     if (button) button.hidden = true;
     if (activePanel === panel) showPanel(panelButtons.keys().next().value);
   }
+  refreshToolPicker();
+  setWorkspacePane("viewer");
   $("history").replaceChildren(element("p", "No processing records."));
   $("evidence").replaceChildren();
   $("viewNote").textContent = "Select or import evidence.";
@@ -183,6 +185,7 @@ $("caseForm").addEventListener("submit", async event => {
 $("verifyAudit").addEventListener("click", () => execute("Verifying evidence…", async () => {
   const result = await request(caseURL() + "/verify");
   $("record").hidden = false;
+  setWorkspacePane("viewer");
   $("record").replaceChildren(element("h2", "Audit verification"),
     element("p", result.valid ? result.entries + " entries verified." : result.errors.join(" ")),
     element("p", "Audit head " + result.head));

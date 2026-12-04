@@ -123,9 +123,23 @@ def run(page, url):
     expect(page.locator("#controls")).to_be_enabled()
     assert not results, results
 
-    # The page uses its own responsive layout even when tool panels wrap.
+    # Compact windows keep the document fixed while the settings pane can scroll.
+    page.set_viewport_size({"width": 1100, "height": 600})
+    expect(page.locator("#settingsActions")).to_be_in_viewport()
+    assert page.evaluate("document.documentElement.scrollHeight <= window.innerHeight + 1")
     page.set_viewport_size({"width": 390, "height": 844})
     assert page.evaluate("document.documentElement.scrollWidth === window.innerWidth")
+    assert page.evaluate("document.documentElement.scrollHeight <= window.innerHeight + 1")
+    panes = page.get_by_role("navigation", name="Workspace panels")
+    panes.get_by_role("button", name="Tools").click()
+    expect(page.locator("#viewerPanel")).to_be_hidden()
+    page.get_by_label("Tool category").select_option(label="Spatial filters")
+    expect(page.get_by_role("button", name="Apply gaussian blur", exact=True)).to_be_in_viewport()
+    panes.get_by_role("button", name="Evidence").click()
+    expect(page.locator("#evidencePanel")).to_be_visible()
+    expect(page.locator("#toolPanel")).to_be_hidden()
+    panes.get_by_role("button", name="Viewer").click()
+    expect(page.locator("#viewerPanel")).to_be_visible()
     page.set_viewport_size({"width": 1500, "height": 1000})
 
 

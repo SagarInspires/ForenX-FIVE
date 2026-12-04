@@ -44,15 +44,22 @@
     </div>
   </form>
 </dialog>
-<main id="workspace" class="workspace" aria-labelledby="workspaceCase" hidden>
+<main id="workspace" class="workspace" data-pane="viewer" aria-labelledby="workspaceCase" hidden>
   <header class="workspace-heading">
     <h2 id="workspaceCase" tabindex="-1"></h2>
     <p>Enhancement Workspace</p>
   </header>
+  <nav id="paneTabs" class="pane-tabs" aria-label="Workspace panels">
+    <button type="button" data-pane="viewer" aria-controls="viewerPanel" aria-pressed="true">Viewer</button>
+    <button type="button" data-pane="tools" aria-controls="toolPanel" aria-pressed="false">Tools</button>
+    <button type="button" data-pane="evidence" aria-controls="evidencePanel" aria-pressed="false">Evidence</button>
+  </nav>
   <nav id="toolTabs" class="tool-tabs" aria-label="Tool panels"></nav>
-  <section class="panel inspector" aria-labelledby="inspectorTitle">
+  <section id="toolPanel" class="panel inspector" aria-labelledby="inspectorTitle">
     <div class="panel-heading"><h2 id="inspectorTitle">Tool settings</h2><p id="inspectorCategory" class="muted"></p></div>
+    <label class="compact-tool-picker">Tool category<select id="toolPicker"></select></label>
     <fieldset id="controls" disabled>
+      <div id="settingsBody" class="settings-body">
       <details class="tool-panel" open>
         <summary>Selection</summary>
         <div id="roiFields" class="coords">
@@ -118,9 +125,11 @@
         <label>Notes<textarea id="reviewNote" rows="3" maxlength="4000"></textarea></label>
         <button id="saveReview" class="full">Save review</button>
       </details>
+      </div>
+      <div id="settingsActions" class="settings-actions" hidden></div>
     </fieldset>
   </section>
-  <aside class="panel source-panel">
+  <aside id="evidencePanel" class="panel source-panel">
     <div class="panel-heading"><h2>Evidence explorer</h2></div>
     <input id="investigation" type="hidden" value="">
     <label for="cases">Source file</label>
@@ -135,7 +144,7 @@
     <div class="section-head"><h2>Processing history</h2></div>
     <div id="history" class="history" aria-label="Evidence processing history"><p class="muted">No processing records.</p></div>
   </aside>
-  <section class="center" aria-label="Evidence viewer">
+  <section id="viewerPanel" class="center" aria-label="Evidence viewer">
     <div class="viewer-title">
       <div><h2>Evidence viewer</h2><p id="viewNote">Import a photograph or CCTV video.</p></div>
       <div class="compare-mode" role="group" aria-label="Comparison">
