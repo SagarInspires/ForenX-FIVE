@@ -165,7 +165,7 @@ class Store:
             meta = meta | {"sha256": sha(image), "output": f"/api/cases/{case}/image/{identifier}"}
         record = {"id": identifier, "parent": parent, "kind": kind, "created": timestamp,
                   "meta": meta, "has_image": image is not None}
-        db.execute("INSERT INTO versions VALUES (?,?,?,?,?,?,?)",
+        db.execute("INSERT INTO versions(id,case_id,parent,kind,created,meta,image) VALUES (?,?,?,?,?,?,?)",
                    (identifier, case, parent, kind, timestamp, json.dumps(meta, allow_nan=False), image))
         audit.append(db, case, audit.version_payload(record, source["sha256"]))
         return record

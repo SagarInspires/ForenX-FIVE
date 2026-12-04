@@ -33,6 +33,8 @@ def install(db):
 
 
 def append(db, evidence, payload):
+    if hasattr(db, "lock_evidence"):
+        db.lock_evidence(evidence)
     head = db.execute("SELECT position,digest FROM ledger WHERE evidence=? ORDER BY position DESC LIMIT 1",
                       (evidence,)).fetchone()
     index, previous = (head["position"] + 1, head["digest"]) if head else (0, GENESIS)

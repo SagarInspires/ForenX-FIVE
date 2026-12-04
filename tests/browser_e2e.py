@@ -176,7 +176,8 @@ def video_run(page, folder):
 def account_run(browser, url, server, folder):
     invite = "test-invitation-code"
     password = "test-password-not-a-real-secret"
-    server.accounts = Accounts(folder, invite)
+    database_url = os.environ.get("FORENX_E2E_DATABASE_URL")
+    server.accounts = Accounts(folder, invite, database_url)
     page = browser.new_page()
     page.goto(url)
     expect(page.get_by_role("heading", name="Sign in", exact=True)).to_be_visible()
@@ -212,11 +213,15 @@ def account_run(browser, url, server, folder):
     expect(page.get_by_role("heading", name="Sign in", exact=True)).to_be_visible()
 
     # Reopen the database with new store objects, as a server restart would do.
-    server.accounts = Accounts(folder, invite)
+    restart_folder = folder / "new-instance" if database_url else folder
+    server.accounts = Accounts(restart_folder, invite, database_url)
     sign_in("examiner-a@example.com")
     page.get_by_role("link", name="Open case: Examiner A evidence").click()
     expect(page.locator("#viewNote")).to_contain_text("private.png")
     assert page.request.get(url + f"/api/cases/{evidence_id}/verify").json()["valid"]
+    if database_url:
+        assert not restart_folder.exists()
+        video_run(page, folder.parent)
     page.close()
 
 

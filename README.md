@@ -84,3 +84,11 @@ Cases, originals, derivatives, and audit logs are stored in a separate SQLite da
 The free service uses temporary storage. Its accounts and case data can disappear after restarts, redeploys, or idle spin-down. For durable storage, attach a persistent disk on a compatible paid Render service, set `FORENX_DATA` to a file path on that disk writable by the container user, and set `FORENX_PERSISTENT_STORAGE=1` only after mounting that disk. Account databases are created in the `accounts/` directory beside `FORENX_DATA`. Back up that directory along with the account database and per-user evidence databases. The free Blueprint does not provision a paid plan or disk.
 
 The container includes English Tesseract OCR. Local operation remains available through `python app.py`. To test account mode locally, use `FORENX_ACCOUNTS=1` and set a private `FORENX_PASSWORD` invitation code of at least 16 characters before starting the app.
+
+### Free durable storage with PostgreSQL
+
+Create or claim a free [Neon project](https://console.neon.tech/), then copy its PostgreSQL connection string with TLS enabled. In Render, set `FORENX_DATABASE_URL` to that connection string on the **forenx-five** web service and select **Save and deploy**. Keep `FORENX_ACCOUNTS=1`. The app initializes its own schemas and saves accounts, sessions, cases, original uploads, derivatives, and audit history in PostgreSQL. It does not fall back to temporary storage if PostgreSQL is configured and unavailable.
+
+When live, `/api/auth/session` reports `"temporaryStorage": false`. New accounts and cases will survive Render restarts as long as the PostgreSQL database remains available. A new PostgreSQL database starts empty. Switching storage does not move cases in the previous Render filesystem, so download any evidence and audit records you need before redeploying. Neon Free has a shared database size limit across all users of this project.
+
+To exercise this backend in the browser suite, set `FORENX_E2E_DATABASE_URL` to a **disposable PostgreSQL test database**. The test creates account and evidence schemas, then reopens them with a fresh application store and a different local data directory.

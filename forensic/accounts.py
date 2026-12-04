@@ -1,5 +1,5 @@
-﻿"""Invitation-based accounts and per-account evidence storage."""
-from contextlib import closing
+"""Invitation-based accounts and per-account evidence storage."""
+from contextlib import closing, contextmanager
 from functools import lru_cache
 import hashlib
 import hmac
@@ -23,28 +23,40 @@ def password_hash(password, salt):
 
 
 class Accounts:
-    def __init__(self, folder, invite):
+    def __init__(self, folder, invite, database_url=None):
         self.folder = folder
         self.invite = invite.encode()
-        folder.mkdir(parents=True, exist_ok=True)
-        with closing(self.connect()) as db:
-            db.executescript("""
-                PRAGMA journal_mode=WAL;
+        self.database_url = database_url
+        if not database_url:
+            folder.mkdir(parents=True, exist_ok=True)
+        with self.connect(initialize=True) as db:
+            binary = "BYTEA" if database_url else "BLOB"
+            schema = """
                 CREATE TABLE IF NOT EXISTS users (
-                    id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, salt BLOB NOT NULL, password BLOB NOT NULL,
-                    failures INTEGER NOT NULL DEFAULT 0, limited_until INTEGER NOT NULL DEFAULT 0
+                    id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, salt BINARY_TYPE NOT NULL, password BINARY_TYPE NOT NULL,
+                    failures INTEGER NOT NULL DEFAULT 0, limited_until BIGINT NOT NULL DEFAULT 0
                 );
                 CREATE TABLE IF NOT EXISTS sessions (
-                    token BLOB PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id),
-                    expires INTEGER NOT NULL
+                    token BINARY_TYPE PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id),
+                    expires BIGINT NOT NULL
                 );
-            """)
+            """
+            if not database_url:
+                db.execute("PRAGMA journal_mode=WAL")
+            db.executescript(schema.replace("BINARY_TYPE", binary))
 
-    def connect(self):
-        db = sqlite3.connect(self.folder / "accounts.sqlite3", timeout=20)
-        db.row_factory = sqlite3.Row
-        db.execute("PRAGMA foreign_keys=ON")
-        return db
+    @contextmanager
+    def connect(self, initialize=False):
+        if self.database_url:
+            from . import postgres
+
+            with postgres.connect(self.database_url, "forenx_auth", initialize) as db:
+                yield db
+            return
+        with closing(sqlite3.connect(self.folder / "accounts.sqlite3", timeout=20)) as db, db:
+            db.row_factory = sqlite3.Row
+            db.execute("PRAGMA foreign_keys=ON")
+            yield db
 
     def authenticate(self, values, signup=False):
         email, password = values.get("email"), values.get("password")
@@ -68,17 +80,16 @@ class Accounts:
 
     def start_session(self, email, password, signup):
         now = int(time.time())
-        with closing(self.connect()) as db, db:
+        with self.connect() as db:
             user = db.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
             if signup:
                 identifier = uuid.uuid4().hex
                 salt = secrets.token_bytes(16)
                 encoded = password_hash(password, salt)
-                try:
-                    db.execute("INSERT INTO users(id,email,salt,password) VALUES (?,?,?,?)",
-                               (identifier, email, salt, encoded))
-                except sqlite3.IntegrityError as error:
-                    raise ValueError("An account with that email already exists. Sign in instead.") from error
+                inserted = db.execute("""INSERT INTO users(id,email,salt,password) VALUES (?,?,?,?)
+                                         ON CONFLICT (email) DO NOTHING""", (identifier, email, salt, encoded))
+                if not inserted.rowcount:
+                    raise ValueError("An account with that email already exists. Sign in instead.")
             else:
                 if user and user["limited_until"] > now:
                     raise PermissionError("Sign-in temporarily locked. Try again in five minutes.")
@@ -101,14 +112,14 @@ class Accounts:
     def user(self, token):
         if not token or not re.fullmatch(r"[A-Za-z0-9_-]{43}", token):
             return None
-        with closing(self.connect()) as db:
+        with self.connect() as db:
             return db.execute("""SELECT u.id,u.email FROM sessions s JOIN users u ON u.id=s.user_id
                                  WHERE s.token=? AND s.expires>?""",
                               (hashlib.sha256(token.encode()).digest(), int(time.time()))).fetchone()
 
     def signout(self, token):
         if token:
-            with closing(self.connect()) as db, db:
+            with self.connect() as db:
                 db.execute("DELETE FROM sessions WHERE token=?", (hashlib.sha256(token.encode()).digest(),))
 
     def store(self, user):
@@ -117,4 +128,8 @@ class Accounts:
 
     @lru_cache(maxsize=128)
     def user_store(self, identifier):
+        if self.database_url:
+            from .postgres import PostgresStore
+
+            return PostgresStore(self.database_url, identifier)
         return Store(self.folder / "users" / identifier / "evidence.sqlite3")

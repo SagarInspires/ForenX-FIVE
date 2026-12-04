@@ -305,6 +305,9 @@ def main():
     args = parser.parse_args()
     password = os.environ.get("FORENX_PASSWORD")
     enable_accounts = os.environ.get("FORENX_ACCOUNTS") == "1"
+    database_url = os.environ.get("FORENX_DATABASE_URL")
+    if database_url and not enable_accounts:
+        parser.error("FORENX_DATABASE_URL requires FORENX_ACCOUNTS=1.")
     public_host = (os.environ.get("FORENX_PUBLIC_HOST") or os.environ.get("RENDER_EXTERNAL_HOSTNAME") or "").lower()
     hosted = args.bind != "127.0.0.1" or bool(public_host)
     if (hosted or enable_accounts) and (not password or len(password) < 16):
@@ -312,10 +315,11 @@ def main():
     if hosted and not re.fullmatch(r"[a-z0-9-]+(?:\.[a-z0-9-]+)+", public_host):
         parser.error("Hosted deployments require a valid FORENX_PUBLIC_HOST or RENDER_EXTERNAL_HOSTNAME.")
     with ThreadingHTTPServer((args.bind, args.port), Handler) as server:
-        server.accounts = Accounts(args.data.parent / "accounts", password) if enable_accounts else None
+        server.accounts = Accounts(args.data.parent / "accounts", password, database_url) if enable_accounts else None
         server.store = None if enable_accounts else Store(args.data)
         server.public_host = public_host
-        server.temporary_storage = hosted and os.environ.get("FORENX_PERSISTENT_STORAGE") != "1"
+        server.temporary_storage = (hosted and not database_url
+                                    and os.environ.get("FORENX_PERSISTENT_STORAGE") != "1")
         if password and not enable_accounts:
             operator = os.environ.get("FORENX_OPERATOR", "examiner")
             if ":" in operator or not operator.strip() or len(operator) > 120:
