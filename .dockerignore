@@ -1,0 +1,9 @@
+*
+!app.py
+!requirements.txt
+!forensic/
+!forensic/**
+!web/
+!web/**
+**/__pycache__/
+**/*.pyc

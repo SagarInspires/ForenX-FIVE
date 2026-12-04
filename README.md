@@ -74,3 +74,9 @@ python -B -m tests.browser_e2e
 ```
 
 To use a compatible browser already installed, set `FORENX_E2E_BROWSER` to its executable path. Set `FORENX_E2E_SCREENSHOT` to a PNG path to capture the tested comparison view.
+
+## Hosted demo on Render
+
+Connect the GitHub repository as a Render Blueprint. The included `render.yaml` uses the free Docker web-service plan and generates `FORENX_PASSWORD`. Retrieve the value in the Render service's Environment settings and sign in as `examiner`. The app binds to Render's `PORT`, validates `RENDER_EXTERNAL_HOSTNAME`, and requires authentication for the workbench and its evidence API. The `/healthz` endpoint reports availability only.
+
+The free service stores its demo database on an ephemeral filesystem. Use synthetic or disposable test files there. A durable deployment requires a persistent disk, a `FORENX_DATA` path on that disk writable by the container user, and a backup policy. The container includes English Tesseract OCR. Local operation remains available through `python app.py`.

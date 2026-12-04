@@ -1,4 +1,4 @@
-"""Loopback-only HTTP API and static workbench."""
+"""HTTP API and static workbench, bound to loopback by default."""
 import argparse
 import base64
 import hmac
@@ -73,8 +73,13 @@ class Handler(BaseHTTPRequestHandler):
 
     def dispatch(self, post=False):
         port = self.server.server_port
-        if self.headers.get("Host") not in (f"127.0.0.1:{port}", f"localhost:{port}"):
-            self.json({"error": "Open the workbench using its loopback address."}, 403)
+        url = urlsplit(self.path)
+        if not post and url.path == "/healthz":
+            self.json({"status": "ok"})
+            return
+        hosts = (f"127.0.0.1:{port}", f"localhost:{port}", getattr(self.server, "public_host", None))
+        if self.headers.get("Host", "").lower() not in hosts:
+            self.json({"error": "Open the workbench using its configured address."}, 403)
             return
         credentials = getattr(self.server, "credentials", None)
         if credentials:
@@ -82,7 +87,6 @@ class Handler(BaseHTTPRequestHandler):
             if prefix.lower() != "basic" or not hmac.compare_digest(token.encode(), credentials):
                 self.json({"error": "Sign in to ForenX FIVE."}, 401)
                 return
-        url = urlsplit(self.path)
         path = url.path
         parts = path.strip("/").split("/")
         db = self.server.store
@@ -228,20 +232,29 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--port", default=8765, type=int)
-    parser.add_argument("--data", type=Path, default=ROOT / "cases" / "evidence.sqlite3")
+    parser.add_argument("--bind", default=os.environ.get("FORENX_BIND", "127.0.0.1"))
+    parser.add_argument("--port", default=os.environ.get("PORT", 8765), type=int)
+    parser.add_argument("--data", type=Path,
+                        default=os.environ.get("FORENX_DATA", ROOT / "cases" / "evidence.sqlite3"))
     parser.add_argument("--open", action="store_true", help="open workbench in your browser")
     args = parser.parse_args()
-    with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
+    password = os.environ.get("FORENX_PASSWORD")
+    public_host = (os.environ.get("FORENX_PUBLIC_HOST") or os.environ.get("RENDER_EXTERNAL_HOSTNAME") or "").lower()
+    hosted = args.bind != "127.0.0.1" or bool(public_host)
+    if hosted and (not password or len(password) < 16):
+        parser.error("Hosted deployments require FORENX_PASSWORD with at least 16 characters.")
+    if hosted and not re.fullmatch(r"[a-z0-9-]+(?:\.[a-z0-9-]+)+", public_host):
+        parser.error("Hosted deployments require a valid FORENX_PUBLIC_HOST or RENDER_EXTERNAL_HOSTNAME.")
+    with ThreadingHTTPServer((args.bind, args.port), Handler) as server:
         server.store = Store(args.data)
-        password = os.environ.get("FORENX_PASSWORD")
+        server.public_host = public_host
         if password:
             operator = os.environ.get("FORENX_OPERATOR", "examiner")
             if ":" in operator or not operator.strip() or len(operator) > 120:
-                parser.error("FORENX_OPERATOR must contain 1?120 characters without a colon.")
+                parser.error("FORENX_OPERATOR must contain 1 to 120 characters without a colon.")
             server.credentials = base64.b64encode(f"{operator}:{password}".encode())
             server.operator = operator
-        address = f"http://127.0.0.1:{server.server_port}"
+        address = f"https://{public_host}" if public_host else f"http://127.0.0.1:{server.server_port}"
         print(f"ForenX FIVE running at {address}", flush=True)
         if args.open:
             webbrowser.open(address)

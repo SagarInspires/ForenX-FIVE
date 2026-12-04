@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: forenx-five
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: FORENX_OPERATOR
+        value: examiner
+      - key: FORENX_PASSWORD
+        generateValue: true
