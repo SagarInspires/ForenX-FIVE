@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ForenX FIVE</title>
+<link rel="stylesheet" href="/styles.css">
+<script src="/app.js" defer></script>
+<script src="/dashboard.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="mark" aria-hidden="true">▧</span><div><h1>ForenX FIVE</h1><p>Digital evidence examination</p></div></div>
+  <div id="workspaceActions" class="header-actions" hidden><a class="case-back" href="#cases">Back to Cases</a>
+  <label id="importAction" class="primary import">Import evidence<input id="upload" type="file" accept=".png,.jpg,.jpeg,.tif,.tiff,.bmp,.webp,.mp4,.avi,.mov,.mkv,.webm,.m4v,.mpg,.mpeg"></label></div>
+</header>
+<main id="dashboard" class="dashboard" aria-labelledby="casesTitle">
+  <header class="cases-heading">
+    <div>
+      <h2 id="casesTitle" tabindex="-1">Cases</h2>
+      <p>Open a case to review or enhance its evidence.</p>
+    </div>
+    <button id="newCase" class="primary">New case</button>
+  </header>
+  <section class="panel case-directory" aria-label="Case directory">
+    <div class="directory-tools">
+      <label>Search cases<input id="caseSearch" type="search" placeholder="Case name or ID"></label>
+      <label>Case status<select id="caseStatus"><option value="active">Active</option><option value="archived">Archived</option><option value="all">All cases</option></select></label>
+    </div>
+    <p id="caseFeedback" class="muted" role="status"></p>
+    <div id="caseList"></div>
+  </section>
+</main>
+<dialog id="newCaseDialog" aria-labelledby="newCaseTitle">
+  <form id="caseForm">
+    <h2 id="newCaseTitle">Create investigation</h2>
+    <label>Case name<input name="name" required maxlength="150"></label>
+    <label>Investigator<input name="investigator" maxlength="120"></label>
+    <label>Description<textarea name="description" rows="3" maxlength="4000"></textarea></label>
+    <p id="caseFormFeedback" class="muted" role="status"></p>
+    <div class="dialog-actions">
+      <button id="cancelCase" type="button">Cancel</button>
+      <button id="saveCase" type="submit" class="primary">Create case</button>
+    </div>
+  </form>
+</dialog>
+<main id="workspace" class="workspace" aria-labelledby="workspaceCase" hidden>
+  <header class="workspace-heading">
+    <h2 id="workspaceCase" tabindex="-1"></h2>
+    <p>Enhancement Workspace</p>
+  </header>
+  <nav id="toolTabs" class="tool-tabs" aria-label="Tool panels"></nav>
+  <section class="panel inspector" aria-labelledby="inspectorTitle">
+    <div class="panel-heading"><h2 id="inspectorTitle">Tool settings</h2><p id="inspectorCategory" class="muted"></p></div>
+    <fieldset id="controls" disabled>
+      <details class="tool-panel" open>
+        <summary>Selection</summary>
+        <div id="roiFields" class="coords">
+          <label>X<input id="rx" type="number" min="0" step="1"></label>
+          <label>Y<input id="ry" type="number" min="0" step="1"></label>
+          <label>Width<input id="rw" type="number" min="8" step="1"></label>
+          <label>Height<input id="rh" type="number" min="8" step="1"></label>
+        </div>
+        <label id="pointFields" hidden>Points (x,y per line)<textarea id="pointText" rows="4"></textarea></label>
+      </details>
+      <details class="tool-panel" open>
+        <summary>Degradation analysis</summary>
+        <button id="analyze" class="full">Analyze region</button>
+      </details>
+      <div id="enhancementPanels"></div>
+      <details class="tool-panel" id="videoTools" hidden>
+        <summary>Video frames</summary>
+        <p class="muted" id="videoMeta"></p>
+        <label>Frame indices<input id="frameIndices" value="0" placeholder="0, 1, 2"></label>
+        <label>Integration<select id="integration"><option value="median">Median</option><option value="mean">Average</option></select></label>
+        <label>Optional motion settings (frame, length px, angle in degrees per line)<textarea id="frameMotion" rows="2" placeholder="0, 12, 25"></textarea></label>
+        <div class="quick"><button id="extract">Extract frame</button><button id="fusion">Align &amp; fuse</button></div>
+      </details>
+      <details class="tool-panel" id="stabilization" hidden>
+        <summary>Stabilization</summary>
+        <label>Mode<select id="stabilizeMode"><option value="global">Global</option><option value="local">Local tracking ROI</option></select></label>
+        <label>Motion model<select id="stabilizeModel"><option value="affine">Affine</option><option value="homography">Homography</option></select></label>
+        <div class="coords">
+          <label>Start<input id="stabilizeStart" type="number" min="0" value="0"></label>
+          <label>End<input id="stabilizeEnd" type="number" min="7" value="29"></label>
+          <label>Smoothing<input id="stabilizeSmooth" type="number" min="1" max="30" value="8"></label>
+          <label>Crop %<input id="stabilizeCrop" type="number" min="0" max="35" value="8"></label>
+        </div>
+        <label>Static tracking coordinates<textarea id="trackingPoints" rows="3" placeholder="x,y per line"></textarea></label>
+        <div class="quick"><button id="setTracking">Set from points</button><button id="addTracking">Add points</button><button id="removeTracking">Remove last</button></div>
+        <button id="stabilize" class="primary full">Apply stabilization</button>
+      </details>
+      <details class="tool-panel" id="measurePanel">
+        <summary>Measurement</summary>
+        <label>Type<select id="measurementKind"><option value="line">Line distance</option><option value="angle">Angle</option><option value="area">Polygon area</option></select></label>
+        <p class="muted">Use Edit points on the viewer. Clear the points after setting a calibration reference.</p>
+        <button id="calibrate">Set two-point reference</button>
+        <button id="clearCalibration">Clear reference</button>
+        <label>Reference length<input id="referenceLength" type="number" min="0" step="any"></label>
+        <label>Unit<input id="measurementUnit" maxlength="12" placeholder="mm"></label>
+        <button id="measure" class="primary full">Record measurement</button>
+      </details>
+      <details class="tool-panel" id="presentationPanel">
+        <summary>Presentation</summary>
+        <label>Annotation<select id="annotationKind"><option value="arrow">Arrow</option><option value="rectangle">Rectangle</option><option value="circle">Circle</option><option value="text">Text label</option><option value="number">Number label</option><option value="scale">Scale bar</option></select></label>
+        <label>Label<input id="annotationLabel" maxlength="160"></label>
+        <button id="annotate" class="primary full">Save annotation</button>
+        <button id="overlayToggle" aria-pressed="true">Show overlays</button>
+        <button id="presentationExport">Create annotated view</button>
+        <button id="comparisonExport">Create comparison view</button>
+      </details>
+      <details class="tool-panel" id="review">
+        <summary>Plate restoration lab</summary>
+        <button id="plateCandidates" class="full">Generate restoration candidates</button>
+        <button id="ocr" class="full">Run OCR</button>
+        <label>Transcription<input id="reviewText" maxlength="40"></label>
+        <label>Decision<select id="decision"><option value="inconclusive">Inconclusive</option><option value="accepted">Accepted</option><option value="rejected">Rejected</option></select></label>
+        <label>Notes<textarea id="reviewNote" rows="3" maxlength="4000"></textarea></label>
+        <button id="saveReview" class="full">Save review</button>
+      </details>
+    </fieldset>
+  </section>
+  <aside class="panel source-panel">
+    <div class="panel-heading"><h2>Evidence explorer</h2></div>
+    <input id="investigation" type="hidden" value="">
+    <label for="cases">Source file</label>
+    <select id="cases"><option value="">No evidence imported</option></select>
+    <div id="evidence"></div>
+    <div id="downloads" class="links" hidden>
+      <a id="sourceDownload">Original file</a>
+      <a id="auditDownload">Audit JSON</a>
+      <a id="reportDownload">Case report</a>
+      <button id="verifyAudit">Verify audit</button>
+    </div>
+    <div class="section-head"><h2>Processing history</h2></div>
+    <div id="history" class="history" aria-label="Evidence processing history"><p class="muted">No processing records.</p></div>
+  </aside>
+  <section class="center" aria-label="Evidence viewer">
+    <div class="viewer-title">
+      <div><h2>Evidence viewer</h2><p id="viewNote">Import a photograph or CCTV video.</p></div>
+      <div class="compare-mode" role="group" aria-label="Comparison">
+        <button id="original" aria-pressed="false">Before</button>
+        <button id="single" aria-pressed="true">After</button>
+        <button id="compare" aria-pressed="false">Compare</button>
+      </div>
+    </div>
+    <div id="selectionBar" class="viewer-toolbar" hidden>
+      <button id="roiMode" aria-pressed="true">Rectangle</button>
+      <button id="polygonMode" aria-pressed="false">Polygon</button>
+      <button id="freehandMode" aria-pressed="false">Freehand</button>
+      <button id="finishPolygon" hidden>Close polygon</button>
+      <button id="panMode" aria-pressed="false">Pan</button>
+      <label id="invertControl" hidden><input id="invertROI" type="checkbox"> Invert</label>
+      <span class="muted" id="pointerCoordinate"></span>
+      <button id="pointMode" aria-pressed="false">Edit points</button>
+      <button id="undoPoint">Undo point</button>
+      <button id="clearSelection">Clear selection</button>
+      <label class="cascade-toggle" title="Off uses the current result's input. On continues from the current output.">
+        <input id="cascade" type="checkbox"> Cascade
+      </label>
+      <button id="useFilterInput" hidden>Open filter input</button>
+      <label>Zoom <select id="zoom"><option value="fit">Fit</option><option value="1">100%</option><option value="2">200%</option><option value="4">400%</option></select></label>
+      <button id="playbackToggle" hidden>Video comparison</button>
+      <a id="videoDownload" class="export-link" hidden>Export WebM</a>
+      <a id="outputDownload" class="export-link">Export PNG</a>
+    </div>
+    <div id="empty" class="empty">
+      <span class="empty-icon" aria-hidden="true">▧</span>
+      <h2>No evidence loaded</h2><p>Import an image or video to start an enhancement.</p>
+    </div>
+    <div id="views" class="views single" hidden>
+      <section id="beforePane" class="view" hidden><div class="caption">Before <span id="beforeName"></span></div>
+        <div class="canvas-scroll before-scroll">
+          <img id="before" alt="Original or comparison input">
+          <canvas id="beforeCrop" aria-label="Draw crop rectangle on Before image" hidden></canvas>
+        </div>
+      </section>
+      <section id="afterPane" class="view"><div class="caption">After <span id="afterName"></span></div>
+        <div class="canvas-scroll"><canvas id="canvas" aria-label="Active image. ROI coordinates and points can also be entered in the inspector."></canvas></div>
+      </section>
+    </div>
+    <div id="videoViews" class="views" hidden>
+      <section class="view"><div class="caption">Source playback</div><video id="inputVideo" controls preload="metadata"></video></section>
+      <section class="view"><div class="caption">Stabilized derivative</div><video id="outputVideo" controls preload="metadata"></video></section>
+    </div>
+    <p id="status" class="status" role="status" aria-live="polite">Ready</p>
+    <section id="record" class="panel record" hidden></section>
+  </section>
+</main>
+</body>
+</html>
