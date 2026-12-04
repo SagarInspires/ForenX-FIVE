@@ -1,0 +1,27 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in | ForenX FIVE</title>
+<link rel="stylesheet" href="/styles.css">
+<script src="/login.js" defer></script>
+</head>
+<body class="login-page">
+<header class="top">
+  <div class="brand"><span class="mark" aria-hidden="true"></span><div><h1>ForenX FIVE</h1><p>Digital evidence examination</p></div></div>
+</header>
+<main class="panel login-panel" aria-labelledby="loginHeading">
+  <h2 id="loginHeading">Sign in</h2>
+  <p class="muted">Use the email and password you registered with ForenX FIVE.</p>
+  <form id="loginForm">
+    <label>Email<input type="email" name="email" autocomplete="username" maxlength="254" required autofocus></label>
+    <label>Password<input type="password" name="password" autocomplete="current-password" minlength="12" maxlength="128" required></label>
+    <label id="inviteField" hidden>Invitation code<input name="invite" type="password" maxlength="256" autocomplete="off"></label>
+    <p id="loginFeedback" role="status" aria-live="polite"></p>
+    <button type="submit" id="loginSubmit" class="primary">Sign in</button>
+  </form>
+  <button id="loginMode" type="button">Create an account</button>
+</main>
+</body>
+</html>

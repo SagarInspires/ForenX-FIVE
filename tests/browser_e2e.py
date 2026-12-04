@@ -13,6 +13,7 @@ import numpy as np
 from playwright.sync_api import expect, sync_playwright
 
 from app import Handler
+from forensic.accounts import Accounts
 from forensic.store import Store, png
 from tests.test_forenx import fixture
 
@@ -172,6 +173,53 @@ def video_run(page, folder):
     expect(page.locator("#record")).to_contain_text("4 entries verified.")
 
 
+def account_run(browser, url, server, folder):
+    invite = "test-invitation-code"
+    password = "test-password-not-a-real-secret"
+    server.accounts = Accounts(folder, invite)
+    page = browser.new_page()
+    page.goto(url)
+    expect(page.get_by_role("heading", name="Sign in", exact=True)).to_be_visible()
+
+    def sign_in(email, signup=False):
+        if signup:
+            page.get_by_role("button", name="Create an account").click()
+            page.get_by_label("Invitation code").fill(invite)
+        page.get_by_label("Email").fill(email)
+        page.get_by_label("Password", exact=True).fill(password)
+        page.get_by_role("button", name="Create account" if signup else "Sign in", exact=True).click()
+        expect(page.get_by_role("heading", name="Cases", exact=True)).to_be_visible()
+
+    sign_in("examiner-a@example.com", signup=True)
+    page.get_by_role("button", name="New case").click()
+    page.get_by_label("Case name").fill("Examiner A evidence")
+    page.get_by_role("button", name="Create case").click()
+    page.get_by_role("link", name="Open case: Examiner A evidence").click()
+    expect(page.locator("#workspaceCase")).to_have_text("Examiner A evidence")
+    expect(page.locator("#importAction")).to_be_visible()
+    page.locator("#upload").set_input_files({"name": "private.png", "mimeType": "image/png", "buffer": png(fixture())})
+    expect(page.locator("#viewNote")).to_contain_text("private.png")
+    evidence_id = page.request.get(url + "/api/cases").json()[0]["id"]
+    page.get_by_role("button", name="Sign out").click()
+    expect(page.get_by_role("heading", name="Sign in", exact=True)).to_be_visible()
+    assert page.request.get(url + "/api/cases").status == 401
+
+    sign_in("examiner-b@example.com", signup=True)
+    assert page.request.get(url + "/api/investigations").json() == []
+    assert page.request.get(url + f"/api/cases/{evidence_id}/source").status == 404
+    assert page.request.get(url + f"/api/cases/{evidence_id}/audit").status == 404
+    page.get_by_role("button", name="Sign out").click()
+    expect(page.get_by_role("heading", name="Sign in", exact=True)).to_be_visible()
+
+    # Reopen the database with new store objects, as a server restart would do.
+    server.accounts = Accounts(folder, invite)
+    sign_in("examiner-a@example.com")
+    page.get_by_role("link", name="Open case: Examiner A evidence").click()
+    expect(page.locator("#viewNote")).to_contain_text("private.png")
+    assert page.request.get(url + f"/api/cases/{evidence_id}/verify").json()["valid"]
+    page.close()
+
+
 def main():
     with TemporaryDirectory() as folder, ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
         path = Path(folder)
@@ -188,11 +236,12 @@ def main():
                 if screenshot:
                     page.screenshot(path=screenshot, full_page=True)
                 video_run(page, path)
+                account_run(browser, f"http://127.0.0.1:{server.server_port}", server, path / "accounts")
                 browser.close()
         finally:
             server.shutdown()
             thread.join()
-    print("Browser E2E passed: case, original hash, preview, cascade, crop, comparison, exports, audit, fusion and stabilization.")
+    print("Browser E2E passed: image and video workflows, account sign-in, evidence isolation, and case reopening.")
 
 
 if __name__ == "__main__":

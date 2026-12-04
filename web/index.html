@@ -13,7 +13,11 @@
   <div class="brand"><span class="mark" aria-hidden="true">▧</span><div><h1>ForenX FIVE</h1><p>Digital evidence examination</p></div></div>
   <div id="workspaceActions" class="header-actions" hidden><a class="case-back" href="#cases">Back to Cases</a>
   <label id="importAction" class="primary import">Import evidence<input id="upload" type="file" accept=".png,.jpg,.jpeg,.tif,.tiff,.bmp,.webp,.mp4,.avi,.mov,.mkv,.webm,.m4v,.mpg,.mpeg"></label></div>
+  <div id="sessionActions" class="header-actions" hidden>
+    <span id="signedInEmail"></span><button type="button" id="signOut">Sign out</button>
+  </div>
 </header>
+<p id="temporaryStorage" class="storage-notice" hidden>Demo storage resets when this service restarts. Use test evidence only.</p>
 <main id="dashboard" class="dashboard" aria-labelledby="casesTitle">
   <header class="cases-heading">
     <div>

@@ -994,6 +994,10 @@ function operate(tool, params = {}, preview = false) {
 $("upload").addEventListener("change", () => {
   const file = $("upload").files[0];
   if (!file) return;
+  if ($("workspace").hidden) {
+    $("upload").value = "";
+    return;
+  }
   execute("Importing and hashing evidence…", async () => {
     try {
       const query = new URLSearchParams({name: file.name, modified: file.lastModified,

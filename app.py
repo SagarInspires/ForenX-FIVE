@@ -3,6 +3,7 @@ import argparse
 import base64
 import hmac
 from html import escape
+from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import mimetypes
@@ -16,6 +17,7 @@ import webbrowser
 import cv2 as cv
 
 from forensic import integrations, processing
+from forensic.accounts import Accounts, SESSION_SECONDS
 from forensic.store import MAX_BYTES, Store
 
 
@@ -25,6 +27,8 @@ STATIC = {
     "/dashboard.js": ("dashboard.js", "text/javascript"),
     "/app.js": ("app.js", "text/javascript"),
     "/styles.css": ("styles.css", "text/css"),
+    "/login": ("login.html", "text/html"),
+    "/login.js": ("login.js", "text/javascript"),
 }
 WORK = threading.BoundedSemaphore(2)
 
@@ -35,8 +39,12 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(payload)))
         self.send_header("Cache-Control", "no-store")
-        if status == 401:
+        if status == 401 and not getattr(self.server, "accounts", None):
             self.send_header("WWW-Authenticate", 'Basic realm="ForenX FIVE", charset="UTF-8"')
+        if getattr(self, "session_cookie", None):
+            self.send_header("Set-Cookie", self.session_cookie)
+        if getattr(self, "redirect_to", None):
+            self.send_header("Location", self.redirect_to)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy",
                          "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; "
@@ -71,6 +79,35 @@ class Handler(BaseHTTPRequestHandler):
         self.send_bytes(json.dumps(data, indent=2, allow_nan=False).encode(), "application/json; charset=utf-8",
                         disposition, status)
 
+    def session_token(self):
+        try:
+            cookies = SimpleCookie(self.headers.get("Cookie", ""))
+            session = cookies.get("forenx_session")
+            return session.value if session else ""
+        except CookieError:
+            return ""
+
+    def account_action(self, accounts, path):
+        if self.headers.get("X-Workbench") != "1":
+            self.json({"error": "Missing workbench request header."}, 403)
+            return
+        if path == "/api/auth/logout":
+            accounts.signout(self.session_token())
+            token, age = "", 0
+        else:
+            size = int(self.headers.get("Content-Length", 0))
+            if not 0 < size <= 4096:
+                raise ValueError("Invalid account request.")
+            data = json.loads(self.rfile.read(size))
+            if not isinstance(data, dict):
+                raise ValueError("Invalid account request.")
+            token = accounts.authenticate(data, signup=path == "/api/auth/signup")
+            age = SESSION_SECONDS
+        self.session_cookie = f"forenx_session={token}; Path=/; Max-Age={age}; HttpOnly; SameSite=Strict"
+        if getattr(self.server, "public_host", None):
+            self.session_cookie += "; Secure"
+        self.json({"ok": True})
+
     def dispatch(self, post=False):
         port = self.server.server_port
         url = urlsplit(self.path)
@@ -81,15 +118,40 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Host", "").lower() not in hosts:
             self.json({"error": "Open the workbench using its configured address."}, 403)
             return
+        path = url.path
+        accounts = getattr(self.server, "accounts", None)
         credentials = getattr(self.server, "credentials", None)
-        if credentials:
+        operator = getattr(self.server, "operator", None)
+        db = self.server.store
+        if accounts:
+            if post and path in ("/api/auth/login", "/api/auth/signup", "/api/auth/logout"):
+                self.account_action(accounts, path)
+                return
+            user = accounts.user(self.session_token())
+            if not post and path == "/api/auth/session":
+                self.json({"email": user["email"] if user else None,
+                           "temporaryStorage": getattr(self.server, "temporary_storage", False)})
+                return
+            if not user and path not in ("/login", "/login.js", "/styles.css"):
+                if not post and path == "/":
+                    self.redirect_to = "/login"
+                    self.send_bytes(b"", "text/plain", status=303)
+                else:
+                    self.json({"error": "Sign in to ForenX FIVE."}, 401)
+                return
+            if user:
+                operator = user["email"]
+                if path not in STATIC:
+                    db = accounts.store(user)
+        elif credentials:
             prefix, _, token = self.headers.get("Authorization", "").partition(" ")
             if prefix.lower() != "basic" or not hmac.compare_digest(token.encode(), credentials):
                 self.json({"error": "Sign in to ForenX FIVE."}, 401)
                 return
-        path = url.path
         parts = path.strip("/").split("/")
-        db = self.server.store
+        if not post and path == "/api/auth/session":
+            self.json({"email": None})
+            return
         if post:
             if self.headers.get("X-Workbench") != "1":
                 self.json({"error": "Missing workbench request header."}, 403)
@@ -105,8 +167,7 @@ class Handler(BaseHTTPRequestHandler):
                 investigation = query.get("investigation", [None])[0]
                 modified = int(query["modified"][0]) if "modified" in query else None
                 with WORK:
-                    self.json(db.upload(filename, self.rfile.read(length), investigation, modified,
-                                        getattr(self.server, "operator", None)), 201)
+                    self.json(db.upload(filename, self.rfile.read(length), investigation, modified, operator), 201)
                 return
             if path == "/api/investigations" or (len(parts) == 4 and parts[:2] == ["api", "investigations"] and parts[3] in ("archive", "access")):
                 request = json.loads(self.rfile.read(length))
@@ -127,7 +188,7 @@ class Handler(BaseHTTPRequestHandler):
                     if parts[3] == "preview":
                         self.send_bytes(db.process(parts[2], request, preview=True), "image/png")
                     else:
-                        self.json(db.process(parts[2], request, operator=getattr(self.server, "operator", None)), 201)
+                        self.json(db.process(parts[2], request, operator=operator), 201)
                 return
         elif path in STATIC:
             name, mime = STATIC[path]
@@ -215,6 +276,10 @@ class Handler(BaseHTTPRequestHandler):
             return
         except KeyError as error:
             self.json({"error": error.args[0]}, 404)
+        except PermissionError as error:
+            self.json({"error": str(error)}, 403)
+        except BlockingIOError as error:
+            self.json({"error": str(error)}, 429)
         except (ValueError, cv.error) as error:
             self.json({"error": str(error)}, 400)
         except Exception:
@@ -239,16 +304,19 @@ def main():
     parser.add_argument("--open", action="store_true", help="open workbench in your browser")
     args = parser.parse_args()
     password = os.environ.get("FORENX_PASSWORD")
+    enable_accounts = os.environ.get("FORENX_ACCOUNTS") == "1"
     public_host = (os.environ.get("FORENX_PUBLIC_HOST") or os.environ.get("RENDER_EXTERNAL_HOSTNAME") or "").lower()
     hosted = args.bind != "127.0.0.1" or bool(public_host)
-    if hosted and (not password or len(password) < 16):
-        parser.error("Hosted deployments require FORENX_PASSWORD with at least 16 characters.")
+    if (hosted or enable_accounts) and (not password or len(password) < 16):
+        parser.error("Hosted and account modes require FORENX_PASSWORD with at least 16 characters.")
     if hosted and not re.fullmatch(r"[a-z0-9-]+(?:\.[a-z0-9-]+)+", public_host):
         parser.error("Hosted deployments require a valid FORENX_PUBLIC_HOST or RENDER_EXTERNAL_HOSTNAME.")
     with ThreadingHTTPServer((args.bind, args.port), Handler) as server:
-        server.store = Store(args.data)
+        server.accounts = Accounts(args.data.parent / "accounts", password) if enable_accounts else None
+        server.store = None if enable_accounts else Store(args.data)
         server.public_host = public_host
-        if password:
+        server.temporary_storage = hosted and os.environ.get("FORENX_PERSISTENT_STORAGE") != "1"
+        if password and not enable_accounts:
             operator = os.environ.get("FORENX_OPERATOR", "examiner")
             if ":" in operator or not operator.strip() or len(operator) > 120:
                 parser.error("FORENX_OPERATOR must contain 1 to 120 characters without a colon.")

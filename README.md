@@ -75,8 +75,12 @@ python -B -m tests.browser_e2e
 
 To use a compatible browser already installed, set `FORENX_E2E_BROWSER` to its executable path. Set `FORENX_E2E_SCREENSHOT` to a PNG path to capture the tested comparison view.
 
-## Hosted demo on Render
+## Hosted accounts on Render
 
-Connect the GitHub repository as a Render Blueprint. The included `render.yaml` uses the free Docker web-service plan and generates `FORENX_PASSWORD`. Retrieve the value in the Render service's Environment settings and sign in as `examiner`. The app binds to Render's `PORT`, validates `RENDER_EXTERNAL_HOSTNAME`, and requires authentication for the workbench and its evidence API. The `/healthz` endpoint reports availability only.
+The Render Blueprint enables email-and-password sign-in and generates `FORENX_PASSWORD`. In account mode this value is a registration invitation code. Retrieve it from the service's Environment settings and share it only with authorized users. Each user selects **Create an account**, enters their email, creates a ForenX FIVE password, and enters the invitation code. Later sign-ins use their own email and password. Email addresses are account identifiers. This configuration does not send verification or password-reset emails.
 
-The free service stores its demo database on an ephemeral filesystem. Use synthetic or disposable test files there. A durable deployment requires a persistent disk, a `FORENX_DATA` path on that disk writable by the container user, and a backup policy. The container includes English Tesseract OCR. Local operation remains available through `python app.py`.
+Cases, originals, derivatives, and audit logs are stored in a separate SQLite database for each account. Existing single-user databases remain separate. The app binds to Render's `PORT`, validates `RENDER_EXTERNAL_HOSTNAME`, and requires a session for evidence routes. The `/healthz` endpoint reports availability only.
+
+The free service uses temporary storage. Its accounts and case data can disappear after restarts, redeploys, or idle spin-down. For durable storage, attach a persistent disk on a compatible paid Render service, set `FORENX_DATA` to a file path on that disk writable by the container user, and set `FORENX_PERSISTENT_STORAGE=1` only after mounting that disk. Account databases are created in the `accounts/` directory beside `FORENX_DATA`. Back up that directory along with the account database and per-user evidence databases. The free Blueprint does not provision a paid plan or disk.
+
+The container includes English Tesseract OCR. Local operation remains available through `python app.py`. To test account mode locally, use `FORENX_ACCOUNTS=1` and set a private `FORENX_PASSWORD` invitation code of at least 16 characters before starting the app.

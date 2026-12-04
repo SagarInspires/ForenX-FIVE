@@ -401,3 +401,16 @@ body:has(#workspace:not([hidden])) > .top { flex: none; min-height: 58px; paddin
   .workspace-heading { padding-top: 2px; }
   .viewer-title, .viewer-toolbar, .status { padding-block: 4px; }
 }
+
+.login-panel { width: min(440px, calc(100% - 28px)); margin: clamp(28px, 9vh, 78px) auto; padding: 22px; }
+.login-panel > p { margin: 7px 0 16px; }
+.login-panel button { margin-top: 12px; }
+#loginFeedback:empty { display: none; }
+#loginFeedback { margin-top: 8px; }
+#sessionActions { min-width: 0; }
+#signedInEmail { font-size: .83rem; max-width: min(33vw, 260px); overflow-wrap: anywhere; }
+.storage-notice { flex: none; padding: 5px 12px; text-align: center; background: #fff2d1; color: #663d06; font-size: .84rem; }
+@media (max-width: 620px) {
+  #sessionActions { margin-inline-start: auto; }
+  #signedInEmail { display: none; }
+}

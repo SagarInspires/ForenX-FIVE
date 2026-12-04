@@ -191,3 +191,23 @@ $("verifyAudit").addEventListener("click", () => execute("Verifying evidence…"
     element("p", "Audit head " + result.head));
 }));
 queueRoute();
+
+request("/api/auth/session").then(session => {
+  if (session.email) {
+    $("signedInEmail").textContent = session.email;
+    $("sessionActions").hidden = false;
+    $("temporaryStorage").hidden = !session.temporaryStorage;
+  }
+}).catch(error => caseFeedback(error.message, true));
+
+$("signOut").addEventListener("click", async () => {
+  $("signOut").disabled = true;
+  try {
+    await request("/api/auth/logout", {});
+    location.replace("/login");
+  } catch (error) {
+    if ($("workspace").hidden) caseFeedback(error.message, true);
+    else status(error.message, true);
+    $("signOut").disabled = false;
+  }
+});
